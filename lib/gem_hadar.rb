@@ -18,7 +18,6 @@ require 'term/ansicolor'
 require_maybe 'yard'
 require_maybe 'simplecov'
 require_maybe 'rubygems/package_task'
-require_maybe 'rcov/rcovtask'
 require_maybe 'rspec/core/rake_task'
 
 # The GemHadar class serves as the primary configuration and task management
@@ -661,7 +660,12 @@ class GemHadar
   #
   # @return [ Array<Symbol, String> ] an array of task names that are required
   #                                   as dependencies for the default task execution
-  dsl_accessor :default_task_dependencies, [ :gemspec, :test ]
+  dsl_accessor :default_task_dependencies do
+    deps = [ :gemspec ]
+    deps << :test if test_dir
+    deps << :spec if spec_dir
+    deps
+  end
 
   # The default_task method defines the default Rake task for the gem project.
   #
@@ -1054,6 +1058,10 @@ class GemHadar
   # options, test pattern, and verbose output. The task also conditionally
   # depends on the :compile task if project extensions are present.
   def spec_task
+    if spec_dir && !defined?(::RSpec::Core::RakeTask)
+      fail 'spec_dir is set but RSpec is not loaded. ' \
+           "Add 'rspec-core' to your development dependencies."
+    end
     defined? ::RSpec::Core::RakeTask or return
     st =  RSpec::Core::RakeTask.new(:run_specs) do |t|
       t.ruby_opts ||= ''
@@ -1062,36 +1070,6 @@ class GemHadar
       t.verbose = true
     end
     task :spec => [ (:compile if extensions.full?), st.name ].compact
-  end
-
-  # The rcov_task method sets up a Rake task for executing code coverage tests
-  # using RCov.
-  #
-  # This method configures a :rcov task that runs the project's test suite with
-  # RCov to generate code coverage reports. It includes the test directory and
-  # required paths in the load path, specifies the test files to run, and
-  # enables verbose output. The task also conditionally depends on the :compile
-  # task if project extensions are present. If RCov is not available, it
-  # displays a warning message suggesting to install RCov.
-  def rcov_task
-    if defined?(::Rcov)
-      rt = ::Rcov::RcovTask.new(:run_rcov) do |t|
-        t.libs << test_dir
-        t.libs.concat require_paths.to_a
-        t.libs.uniq!
-        t.test_files = test_files
-        t.verbose    = true
-        t.rcov_opts  = %W[-x '\\b#{test_dir}\/' -x '\\bgems\/']
-      end
-      desc 'Run the rcov code coverage tests'
-      task :rcov => [ (:compile if extensions.full?), rt.name ].compact
-      clobber 'coverage'
-    else
-      desc 'Run the rcov code coverage tests'
-      task :rcov do
-        warn "rcov doesn't work for some reason, have you tried 'gem install rcov'?"
-      end
-    end
   end
 
   # The version_bump_task method defines Rake tasks for incrementing the gem's
@@ -1912,11 +1890,8 @@ class GemHadar
     gem_hadar_update_task
     gemspec_task
     gems_install_task
-    if test_dir
-      test_task
-      rcov_task
-    end
-    spec_task
+    test_task if test_dir
+    spec_task if spec_dir
     package_task
     yard_task
     install_library_task

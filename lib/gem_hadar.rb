@@ -2045,7 +2045,6 @@ class GemHadar
 
       metadatas.full? { |mds| s.metadata |= mds }
       gem_files.full? { |f| s.files = Array(f) }
-      test_files.full? { |t| s.test_files = Array(t) }
       extensions.full? { |e| s.extensions = Array(e) }
       bindir.full? { |b| s.bindir = b }
       executables.full? { |e| s.executables = Array(e) }

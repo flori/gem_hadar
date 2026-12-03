@@ -1,10 +1,6 @@
 require 'rubygems'
 require 'rbconfig'
-if defined?(::RbConfig)
-  include ::RbConfig
-else
-  include ::Config
-end
+include ::RbConfig
 require 'rake'
 require 'net/http'
 require 'uri'
@@ -74,12 +70,7 @@ class GemHadar
   include GemHadar::Warn
   include GemHadar::OllamaSupport
   include GemHadar::Editor
-
-  if defined?(::RbConfig)
-    include ::RbConfig
-  else
-    include ::Config
-  end
+  include ::RbConfig
   include Rake::DSL
   extend DSLKit::DSLAccessor
   include Tins::SecureWrite

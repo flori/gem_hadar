@@ -10,7 +10,7 @@ using rake tasks. It is a comprehensive Ruby gem automation tool that provides:
 - **Git workflow automation** - Version management, tagging, remote operations,
   and repository setup with 🔄git integration
 - **GitHub release management** - Automated release creation with 🤖AI-powered
-  changelog generation using Ollama
+  changelog generation using an OpenAI-compatible engine
 - **Testing framework integration** - Built-in support for RSpec, Test::Unit,
   and RCov code coverage testing with 🧪testing tools
 - **Documentation generation** - YARD integration with private/public
@@ -99,10 +99,7 @@ The following environment variables can be used to configure `gem_hadar`:
 |----------|-------------|---------|
 | `GEM_HOST_API_KEY` | API key for gem hosting services | Not set |
 | `GITHUB_API_TOKEN` | GitHub personal access token for releases | Not set |
-| `OLLAMA_MODEL` | Ollama model name for AI generation | `llama3.1` |
-| `OLLAMA_HOST` | Ollama server host URL | `localhost:11434` |
-| `OLLAMA_URL` | Direct Ollama API URL (takes precedence over `OLLAMA_HOST`) | Not set |
-| `OLLAMA_MODEL_OPTIONS` | JSON configuration for Ollama model | Not set |
+| `GEM_HADAR_CAMEL` | JSON config for AI changelog generation | Not set |
 | `HOME` | User's home directory (used for config file locations) | System default |
 | `XDG_CONFIG_HOME` | XDG configuration directory override | System default |
 | `MAKE` | Make program to use for building extensions | `gmake` or `make` |
@@ -147,31 +144,27 @@ file or your shell's configuration with appropriate loading mechanisms.
 This token is required for tasks like `rake github:release` which create GitHub
 releases with AI-generated changelogs.
 
-### Local Ollama AI
+### AI Changelog Generation
 
-The gem supports AI-powered changelog generation using Ollama. To configure
-this functionality:
-
-1. Install and run Ollama locally: https://ollama.com/download
-2. Pull the desired model (e.g., `ollama pull deepseek-r1:32b`)
-3. Set the following environment variables:
+The gem supports AI-powered changelog generation via an OpenAI-compatible
+inference engine (llama.cpp, llama-swap, vLLM, etc.) through the `camel` gem.
+Configure it with a single environment variable:
 
 ```bash
-export OLLAMA_HOST="http://localhost:11434"
-export OLLAMA_MODEL="deepseek-r1:32b"
-export OLLAMA_MODEL_OPTIONS='{"num_ctx":16384,"seed":-1,"num_predict":512,"temperature":0.4,"top_p":0.95,"top_k":20,"min_p":0}'
+export GEM_HADAR_CAMEL='{"base_url":"http://localhost:8080",
+  "model":"qwen3-27b","client_options":{"read_timeout":3600,
+  "connect_timeout":60},"model_options":{}}'
 ```
 
-The default model is `llama3.1` and the default host is
-`http://localhost:11434`. These can be overridden based on your local Ollama
-setup.
+The JSON blob contains:
 
-The model options example configures:
-
-- `num_ctx`: Context window size (16384 tokens)
-- `temperature`: Response randomness (0.4 for balanced output)
-- `num_predict`: Maximum tokens to generate (512)
-- `top_p`, `top_k`, `min_p`: Sampling parameters for controlled generation
+- `base_url`: The endpoint URL. Basic-auth credentials can be embedded in
+  the URL (e.g. `http://user:pass@host:port`).
+- `model`: The model name to request.
+- `client_options`: Timeout and connection settings for the `Camel::Client`
+  (e.g. `read_timeout`, `connect_timeout`).
+- `model_options`: Sampling parameters passed to the model (e.g.
+  `temperature`, `top_p`).
 
 This functionality is used by the `rake github:release` and `rake version:bump`
 task to generate AI-powered changelogs or suggest a version bump.
@@ -232,7 +225,7 @@ $ rake gem_hadar:config
 This task displays all current configuration values including:
 - GitHub API token (masked)
 - RubyGems API key (masked)  
-- Ollama model settings
+- Camel endpoint and model settings
 - Repository information (gem name, version)
 - Build parameters (MAKE, EDITOR)
 - Git configuration (remote)
@@ -659,8 +652,8 @@ $ rake release
 
 If you encounter issues with AI prompts:
 
-1. Check that Ollama is running
-2. Verify your model is pulled: `ollama list`
+1. Check that your inference server is running and reachable
+2. Verify the model name in `GEM_HADAR_CAMEL` matches a loaded model
 3. Check configuration with: `rake gem_hadar:config`
 4. Review error messages in the console output
 

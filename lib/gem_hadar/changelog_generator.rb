@@ -65,7 +65,7 @@ class GemHadar
       prompt_template = xdg_config('gem_hadar', 'changelog_prompt.txt', default_changelog_prompt)
       prompt = prompt_template % { log_diff: log }
 
-      response = ollama_generate(system:, prompt:)
+      response = camel_generate(system:, prompt:)
 
       changes = response.gsub(/\t/, '  ')
 
@@ -220,19 +220,19 @@ class GemHadar
       Pathname.new(@gem_hadar.changelog.filename)
     end
 
-    # The ollama_generate method delegates AI generation requests to the
+    # The camel_generate method delegates AI generation requests to the
     # associated GemHadar instance.
     #
     # This method acts as a proxy that forwards the provided options to the
-    # ollama_generate method of the parent GemHadar object, enabling AI-powered
-    # text generation using configured Ollama models.
+    # camel_generate method of the parent GemHadar object, enabling AI-powered
+    # text generation using a configured OpenAI-compatible model.
     #
     # @param opts [ Hash ] the options to pass to the AI generation method
     #
     # @return [ String, nil ] the generated response from the AI model or nil
     #   if generation fails
-    def ollama_generate(**opts)
-      @gem_hadar.ollama_generate(**opts)
+    def camel_generate(**opts)
+      @gem_hadar.camel_generate(**opts)
     end
 
     # The read_versions method retrieves and processes semantic version tags
@@ -259,7 +259,7 @@ class GemHadar
     #
     # This method takes an array of version specifications, iterates through
     # them in pairs, and generates AI-powered changelog entries for each range.
-    # It uses the ollama_generate method to produce content for each version
+    # It uses the camel_generate method to produce content for each version
     # interval and collects the results in reverse order.
     #
     # @param versions [ Array<GemHadar::VersionSpec> ] an array of version

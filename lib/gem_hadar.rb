@@ -19,7 +19,7 @@ require_maybe 'rspec/core/rake_task'
 # The GemHadar class serves as the primary configuration and task management
 # framework for Ruby gem projects. It provides a DSL for defining gem metadata,
 # dependencies, and Rake tasks, while also offering integration with various
-# tools such as GitHub, SimpleCov, YARD, and Ollama for automating common
+# tools such as GitHub, SimpleCov, YARD, and Camel for automating common
 # development workflows.
 #
 # @example Configuring a gem using the GemHadar DSL
@@ -54,7 +54,7 @@ require 'gem_hadar/utils'
 require 'gem_hadar/warn'
 require 'gem_hadar/setup'
 require 'gem_hadar/template_compiler'
-require 'gem_hadar/ollama_support'
+require 'gem_hadar/camel_support'
 require 'gem_hadar/github'
 require 'gem_hadar/version_spec'
 require 'gem_hadar/prompt_template'
@@ -68,7 +68,7 @@ class GemHadar
   include GemHadar::Utils
   include GemHadar::PromptTemplate
   include GemHadar::Warn
-  include GemHadar::OllamaSupport
+  include GemHadar::CamelSupport
   include GemHadar::Editor
   include ::RbConfig
   include Rake::DSL
@@ -1078,7 +1078,7 @@ class GemHadar
   # the bump.
   #
   # The tasks utilize the version_log_diff method to gather change information,
-  # the ollama_generate method to get AI-powered suggestions, and the
+  # the camel_generate method to get AI-powered suggestions, and the
   # version_bump_to method to perform the actual version update.
   def version_bump_task
     namespace :version do
@@ -1104,7 +1104,7 @@ class GemHadar
         log_diff = version_log_diff(from_version: nil, to_version: 'HEAD')
         system   = xdg_config('gem_hadar', 'version_bump_system_prompt.txt', default_version_bump_system_prompt)
         prompt   = xdg_config('gem_hadar', 'version_bump_prompt.txt', default_version_bump_prompt) % { version:, log_diff: }
-        response = ollama_generate(system:, prompt:)
+        response = camel_generate(system:, prompt:)
         puts response
         default = nil
         if response =~ /(major|minor|build)\s*$/
@@ -1406,7 +1406,7 @@ class GemHadar
     ) % {
       name:, version:, log_diff:
     }
-    ollama_generate(system:, prompt:)
+    camel_generate(system:, prompt:)
   end
 
   # The github_release_task method defines a Rake task that creates a GitHub
@@ -1648,7 +1648,7 @@ class GemHadar
   #
   # This method sets up a :gem_hadar:config task under the Rake namespace that
   # outputs detailed information about the gem's configuration, including
-  # environment variables, API keys, Ollama settings, XDG configuration
+  # environment variables, API keys, Camel settings, XDG configuration
   # directory, general gem properties, build and development parameters, Git
   # remotes, and AI prompt defaults.
   def config_task
@@ -1671,19 +1671,12 @@ class GemHadar
           puts "GitHub API Token: Not set"
         end
 
-        # Ollama
-        puts "Ollama Model: #{ollama_model} (default is #{ollama_model_default})"
-
-        if url = (ollama.base_url rescue nil)&.to_s
-          puts "Ollama Base URL: #{url.inspect}"
+        # Camel
+        if cfg = GemHadarConfig::CAMEL?
+          puts "Camel Model: #{cfg.model}"
+          puts "Camel Base URL: #{cfg.base_url}"
         else
-          puts "Ollama Base URL: Not set"
-        end
-
-        if ENV['OLLAMA_MODEL_OPTIONS']
-          puts "Ollama Model Options: #{ENV['OLLAMA_MODEL_OPTIONS']}"
-        else
-          puts "Ollama Model Options: Not set (using defaults)"
+          puts 'Camel: Not configured (set GEM_HADAR_CAMEL)'
         end
 
         # XDG config app dir
@@ -1904,13 +1897,6 @@ class GemHadar
     end
     self
   end
-
-  # The ollama_model_default method returns the default name of the Ollama AI
-  # model to be used for generating responses when no custom model is
-  # specified.
-  #
-  # @return [ String ] the default Ollama AI model name, which is 'llama3.1'
-  dsl_accessor :ollama_model_default, 'llama3.1'.freeze
 
   # Increases the specified part of the version number and writes it back to
   # the VERSION  file.

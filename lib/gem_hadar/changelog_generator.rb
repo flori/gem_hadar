@@ -1,5 +1,6 @@
 require 'json'
 require 'tempfile'
+require 'infobar'
 
 class GemHadar
   # A class that generates changelog entries by analyzing Git history and AI

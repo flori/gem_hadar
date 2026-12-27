@@ -1392,9 +1392,13 @@ class GemHadar
   #
   # It retrieves the log differences, fetches or uses default system and prompt
   # templates, and utilizes an AI model to produce a formatted changelog entry.
+  # If `GEM_HADAR_CAMEL` is not configured, an empty string is returned so the
+  # caller can open a blank editor for manual release notes.
   #
-  # @return [ String ] the generated changelog content for the release body
+  # @return [ String ] the generated changelog content, or an empty string
+  #   when no AI config is present
   def create_git_release_body
+    return '' unless GemHadarConfig::CAMEL?
     log_diff = version_log_diff(to_version: version)
     system   = xdg_config(
       'gem_hadar',
